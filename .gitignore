@@ -1,0 +1,19 @@
+@"
+node_modules/
+.next/
+.env
+backend/node_modules/
+backend/dist/
+*.log
+
+*.download
+saved_resource*.html
+IN.html
+CheckoutSkin
+freeShippingBanner
+welcome
+865
+U7X5U-GE4L8-P5ZT8-3TNG3-QPNDS
+vcd15cbe7772f49c399c6a5babf22c1241717689176015
+RC*-source.min.js.download
+"@ | Set-Content .gitignore

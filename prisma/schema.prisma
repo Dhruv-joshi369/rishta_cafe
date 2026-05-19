@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../backend/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  CONTENT_EDITOR
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum PublishStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+  DOCUMENT
+}
+
+enum DietType {
+  VEG
+  NON_VEG
+  EGG
+  VEGAN
+}
+
+model User {
+  id              String        @id @default(cuid())
+  name            String
+  email           String        @unique
+  passwordHash    String
+  role            AdminRole     @default(CONTENT_EDITOR)
+  avatarUrl       String?
+  twoFactorSecret String?
+  lastLoginAt     DateTime?
+  isActive        Boolean       @default(true)
+  sessions        Session[]
+  activityLogs    ActivityLog[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshToken String   @unique
+  ipAddress    String?
+  userAgent    String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+}
+
+model Permission {
+  id          String    @id @default(cuid())
+  module      String
+  action      String
+  roles       AdminRole[]
+  description String?
+  createdAt   DateTime  @default(now())
+}
+
+model WebsiteSection {
+  id          String        @id @default(cuid())
+  key         String        @unique
+  title       String
+  subtitle    String?
+  type        String
+  order       Int
+  enabled     Boolean       @default(true)
+  status      PublishStatus @default(PUBLISHED)
+  settings    Json          @default("{}")
+  content     Json          @default("{}")
+  blocks      ContentBlock[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model ContentBlock {
+  id        String         @id @default(cuid())
+  sectionId String
+  section   WebsiteSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  type      String
+  order     Int
+  enabled   Boolean        @default(true)
+  content   Json           @default("{}")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model MediaAsset {
+  id               String      @id @default(cuid())
+  type             MediaType
+  folder           String?
+  title            String
+  altText          String?
+  caption          String?
+  tags             String[]
+  cloudinaryId     String      @unique
+  secureUrl        String
+  thumbnailUrl     String?
+  width            Int?
+  height           Int?
+  bytes            Int?
+  format           String?
+  isFeatured       Boolean     @default(false)
+  galleryItems     GalleryItem[]
+  menuItems        MenuItem[]
+  events           Event[]
+  seoSettings      SEOSetting[]
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  order     Int        @default(0)
+  enabled   Boolean    @default(true)
+  menuItems MenuItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model MenuItem {
+  id           String    @id @default(cuid())
+  categoryId   String
+  category     Category  @relation(fields: [categoryId], references: [id])
+  imageId      String?
+  image        MediaAsset? @relation(fields: [imageId], references: [id])
+  name         String
+  slug         String    @unique
+  description  String?
+  price        Decimal   @db.Decimal(10, 2)
+  variants     Json      @default("[]")
+  dietType     DietType  @default(VEG)
+  spiceLevel   Int       @default(0)
+  isFeatured   Boolean   @default(false)
+  isBestseller Boolean   @default(false)
+  isChefSpecial Boolean  @default(false)
+  isTrending   Boolean   @default(false)
+  isSeasonal   Boolean   @default(false)
+  available    Boolean   @default(true)
+  order        Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Reservation {
+  id             String            @id @default(cuid())
+  customerId     String?
+  customer       Customer?         @relation(fields: [customerId], references: [id])
+  guestName      String
+  email          String?
+  phone          String
+  guestCount     Int
+  reservationAt  DateTime
+  tableCode      String?
+  status         ReservationStatus @default(PENDING)
+  specialRequest String?
+  source         String            @default("WEBSITE")
+  estimatedSpend Decimal?          @db.Decimal(10, 2)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+}
+
+model Customer {
+  id             String        @id @default(cuid())
+  name           String
+  email          String?
+  phone          String        @unique
+  vipTag         String?
+  loyaltyPoints  Int           @default(0)
+  segment        String?
+  reservations   Reservation[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Event {
+  id            String        @id @default(cuid())
+  title         String
+  slug          String        @unique
+  description   String?
+  performer     String?
+  posterId      String?
+  poster        MediaAsset?   @relation(fields: [posterId], references: [id])
+  startsAt      DateTime
+  endsAt        DateTime?
+  ticketPrice   Decimal?      @db.Decimal(10, 2)
+  bookingLimit  Int?
+  status        PublishStatus @default(DRAFT)
+  galleries     GalleryItem[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model GalleryItem {
+  id        String      @id @default(cuid())
+  mediaId   String
+  media     MediaAsset  @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  eventId   String?
+  event     Event?      @relation(fields: [eventId], references: [id])
+  category  String?
+  caption   String?
+  order     Int         @default(0)
+  featured  Boolean     @default(false)
+  createdAt DateTime    @default(now())
+}
+
+model Testimonial {
+  id          String        @id @default(cuid())
+  customer    String
+  role        String?
+  rating      Int           @default(5)
+  quote       String
+  avatarUrl   String?
+  featured    Boolean       @default(false)
+  status      PublishStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Offer {
+  id          String        @id @default(cuid())
+  title       String
+  description String?
+  bannerUrl   String?
+  startsAt    DateTime
+  endsAt      DateTime
+  status      PublishStatus @default(DRAFT)
+  coupons     Coupon[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Coupon {
+  id          String   @id @default(cuid())
+  offerId     String?
+  offer       Offer?   @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  code        String   @unique
+  discountType String
+  discountValue Decimal @db.Decimal(10, 2)
+  usageLimit  Int?
+  usedCount   Int      @default(0)
+  expiresAt   DateTime?
+  active      Boolean  @default(true)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  channel   String
+  audience  String
+  title     String
+  body      String
+  payload   Json     @default("{}")
+  sentAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  type      String
+  path      String?
+  device    String?
+  referrer  String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+}
+
+model SEOSetting {
+  id              String      @id @default(cuid())
+  route           String      @unique
+  metaTitle       String
+  metaDescription String
+  keywords        String[]
+  ogImageId       String?
+  ogImage         MediaAsset? @relation(fields: [ogImageId], references: [id])
+  schema          Json        @default("{}")
+  robots          String?
+  sitemapPriority Float       @default(0.7)
+  updatedAt       DateTime    @updatedAt
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  module    String
+  ipAddress String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+}
